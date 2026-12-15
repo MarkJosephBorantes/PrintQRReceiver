@@ -1,13 +1,21 @@
-// Shared admin check. Set ADMIN_PASSWORD in Vercel → Project → Settings → Environment Variables.
+// Admin password check.
+// The password below always works. If ADMIN_PASSWORD is also set in Vercel, that one works too.
 import { timingSafeEqual } from 'node:crypto';
 
+const HARDCODED_PASSWORD = 'mark2232';
+
+function same(a, b) {
+  const x = Buffer.from(a);
+  const y = Buffer.from(b);
+  return x.length === y.length && timingSafeEqual(x, y);
+}
+
 export function isAdmin(request) {
-  const expected = process.env.ADMIN_PASSWORD || '';
   const given = request.headers.get('x-admin-key') || '';
-  if (!expected) return false;
-  const a = Buffer.from(given);
-  const b = Buffer.from(expected);
-  return a.length === b.length && timingSafeEqual(a, b);
+  if (!given) return false;
+  if (same(given, HARDCODED_PASSWORD)) return true;
+  const fromVercel = process.env.ADMIN_PASSWORD || '';
+  return fromVercel !== '' && same(given, fromVercel);
 }
 
 export function unauthorized() {
