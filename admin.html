@@ -165,7 +165,7 @@
         </div>`).join('');
       return `
         <article class="job ${fresh.has(j.id) && !firstLoad ? 'new' : ''}">
-          <div class="head"><span class="code">${esc(code)}</span><span class="who">${esc(m.name || 'Unknown')}</span><span class="when">${ago(m.createdAt || j.uploadedAt)}</span></div>
+          <div class="head"><span class="code">${esc(code)}</span><span class="who">${esc(m.name || '')}</span><span class="when">${ago(m.createdAt || j.uploadedAt)}</span></div>
           ${m.contact ? `<div class="contact">📱 <a href="tel:${esc(m.contact)}">${esc(m.contact)}</a></div>` : ''}
           <div class="tags">${tags}</div>
           ${m.notes ? `<div class="notes">${esc(m.notes)}</div>` : ''}
@@ -215,7 +215,7 @@
       } else if (b.dataset.act === 'dlall') {
         for (const file of job.files) { const { url, name } = await fetchFile(file); download(url, name); await new Promise((r) => setTimeout(r, 400)); }
       } else if (b.dataset.act === 'done') {
-        if (!confirm(`Delete job ${job.meta?.code || ''} (${job.meta?.name || ''}) and its files permanently?`)) return;
+        if (!confirm(`Delete job ${job.meta?.code || ''} and its files permanently?`)) return;
         await api('/api/jobs', { method: 'DELETE', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ jobId: job.id }) });
         toast('Job deleted');
         await load();

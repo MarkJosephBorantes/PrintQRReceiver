@@ -37,7 +37,7 @@
   </div>
 
   <div class="poster">
-    <div class="shop" id="shop">Print Station</div>
+    <div class="shop" id="shop">Borantes Print and Xerox</div>
     <h1>Scan to print</h1>
     <p class="sub">Send your Word, PDF, Excel or photo files from your phone. No app needed.</p>
     <div class="qrbox"><canvas id="qr"></canvas></div>
@@ -57,7 +57,7 @@
 
   function draw() {
     const shop = input.value.trim();
-    document.getElementById('shop').textContent = shop || 'Print Station';
+    document.getElementById('shop').textContent = shop || 'Borantes Print and Xerox';
     const target = location.origin + '/' + (shop ? '?shop=' + encodeURIComponent(shop) : '');
     document.getElementById('url').textContent = target;
     QRCode.toCanvas(document.getElementById('qr'), target, { width: 840, margin: 1, errorCorrectionLevel: 'M', color: { dark: '#14161a', light: '#ffffff' } });
