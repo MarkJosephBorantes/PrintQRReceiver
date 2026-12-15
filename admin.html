@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Print Queue · Admin</title>
+<style>
+  :root { --bg:#f4f1ea; --card:#fff; --ink:#14161a; --muted:#6b6f76; --line:#e4dfd4; --accent:#e8492b; --ok:#1f8a4c; }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background:var(--bg); color:var(--ink); }
+  .top { background:var(--ink); color:#fff; padding:14px 20px; display:flex; align-items:center; gap:12px; flex-wrap:wrap; position:sticky; top:0; z-index:5; }
+  .top h1 { font-size:18px; margin:0; flex:1; }
+  .pill { background:var(--accent); color:#fff; border-radius:999px; padding:2px 10px; font-size:13px; font-weight:700; margin-left:6px; }
+  .top a, .top button { color:#fff; background:rgba(255,255,255,.12); border:0; padding:8px 12px; border-radius:8px; font:inherit; font-size:14px; cursor:pointer; text-decoration:none; }
+  .top label { font-size:13px; display:flex; align-items:center; gap:6px; color:#c9cbd0; }
+  main { max-width:1100px; margin:0 auto; padding:20px; }
+  .login { max-width:360px; margin:12vh auto; background:var(--card); padding:28px; border-radius:16px; box-shadow:0 8px 30px rgba(0,0,0,.07); }
+  .login h2 { margin:0 0 14px; }
+  input[type=password] { width:100%; font:inherit; font-size:16px; padding:12px; border:1px solid var(--line); border-radius:10px; }
+  .btn { border:0; border-radius:10px; padding:10px 14px; font:inherit; font-weight:700; cursor:pointer; background:var(--ink); color:#fff; }
+  .btn.primary { background:var(--accent); }
+  .btn.ghost { background:#fff; color:var(--ink); border:1px solid var(--line); }
+  .btn.ok { background:var(--ok); }
+  .btn.sm { padding:7px 10px; font-size:13px; font-weight:600; }
+  .err { color:#b3261e; font-size:14px; min-height:20px; margin-top:8px; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(330px, 1fr)); gap:14px; }
+  .job { background:var(--card); border-radius:16px; padding:16px; box-shadow:0 1px 0 rgba(0,0,0,.04), 0 6px 24px rgba(20,22,26,.06); border:2px solid transparent; }
+  .job.new { border-color:var(--accent); }
+  .job .head { display:flex; align-items:baseline; gap:10px; }
+  .job .code { font-family:ui-monospace, Menlo, Consolas, monospace; font-weight:800; font-size:24px; letter-spacing:.08em; }
+  .job .who { font-weight:700; flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .job .when { color:var(--muted); font-size:12px; white-space:nowrap; }
+  .tags { display:flex; flex-wrap:wrap; gap:6px; margin:10px 0; }
+  .tag { background:var(--bg); border-radius:6px; padding:3px 8px; font-size:12px; font-weight:600; }
+  .tag.color { background:#fde8e3; color:#a8321d; }
+  .notes { background:#fffbe6; border-left:3px solid #e8b42b; padding:8px 10px; font-size:13px; border-radius:6px; margin-bottom:10px; white-space:pre-wrap; }
+  .contact { font-size:13px; color:var(--muted); margin-top:2px; }
+  .contact a { color:inherit; }
+  .file { display:grid; grid-template-columns:1fr auto; gap:8px; align-items:center; border-top:1px solid var(--line); padding:9px 0; }
+  .file .n { font-size:14px; font-weight:600; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .file .s { font-size:12px; color:var(--muted); }
+  .file .acts { display:flex; gap:6px; }
+  .foot { display:flex; gap:8px; margin-top:10px; }
+  .foot .btn { flex:1; }
+  .empty { text-align:center; color:var(--muted); padding:60px 20px; }
+  .empty svg { width:56px; height:56px; opacity:.4; }
+  .toast { position:fixed; bottom:20px; left:50%; transform:translateX(-50%); background:var(--ink); color:#fff; padding:10px 16px; border-radius:10px; font-size:14px; opacity:0; transition:opacity .2s; pointer-events:none; }
+  .toast.show { opacity:1; }
+  iframe#printer { position:fixed; right:0; bottom:0; width:0; height:0; border:0; }
+</style>
+</head>
+<body>
+
+<div id="loginView" class="login" hidden>
+  <h2>Print queue</h2>
+  <form id="loginForm">
+    <input type="password" id="pw" placeholder="Admin password" autocomplete="current-password" autofocus>
+    <button class="btn primary" style="width:100%;margin-top:10px">Open queue</button>
+    <div class="err" id="loginErr"></div>
+  </form>
+</div>
+
+<div id="appView" hidden>
+  <div class="top">
+    <h1>Print queue <span class="pill" id="count">0</span></h1>
+    <label><input type="checkbox" id="sound" checked> Sound on new job</label>
+    <button id="refresh">Refresh</button>
+    <a href="/qr.html" target="_blank">QR poster</a>
+    <button id="logout">Log out</button>
+  </div>
+  <main>
+    <div class="grid" id="jobs"></div>
+    <div class="empty" id="empty" hidden>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M6 9V2h12v7"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
+      <p>No print jobs yet. New uploads appear here automatically.</p>
+    </div>
+  </main>
+</div>
+
+<div class="toast" id="toast"></div>
+<iframe id="printer" title="print frame"></iframe>
+
+<script>
+  const $ = (id) => document.getElementById(id);
+  const KEY = 'print-admin-key';
+  let key = sessionStorage.getItem(KEY) || '';
+  let known = new Set(JSON.parse(localStorageGet('print-seen') || '[]'));
+  let firstLoad = true;
+  let timer;
+
+  function localStorageGet(k) { try { return localStorage.getItem(k); } catch { return null; } }
+  function localStorageSet(k, v) { try { localStorage.setItem(k, v); } catch {} }
+  const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
+  const fmtSize = (b) => b < 1048576 ? Math.max(1, Math.round(b / 1024)) + ' KB' : (b / 1048576).toFixed(1) + ' MB';
+  function ago(iso) {
+    const s = (Date.now() - new Date(iso)) / 1000;
+    if (s < 60) return 'just now';
+    if (s < 3600) return Math.floor(s / 60) + ' min ago';
+    if (s < 86400) return Math.floor(s / 3600) + ' h ago';
+    return new Date(iso).toLocaleString();
+  }
+  function toast(msg) { const t = $('toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('show'), 2600); }
+  function beep() {
+    if (!$('sound').checked) return;
+    try {
+      const ctx = new (window.AudioContext || window.webkitAudioContext)();
+      [0, 0.18].forEach((d) => { const o = ctx.createOscillator(), g = ctx.createGain(); o.frequency.value = 880; o.connect(g); g.connect(ctx.destination); g.gain.setValueAtTime(.15, ctx.currentTime + d); g.gain.exponentialRampToValueAtTime(.001, ctx.currentTime + d + .15); o.start(ctx.currentTime + d); o.stop(ctx.currentTime + d + .16); });
+    } catch {}
+  }
+
+  async function api(path, opts = {}) {
+    const res = await fetch(path, { ...opts, headers: { ...(opts.headers || {}), 'x-admin-key': key } });
+    if (res.status === 401) { logout('Wrong password'); throw new Error('unauthorized'); }
+    if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || res.statusText);
+    return res;
+  }
+
+  function showLogin(msg = '') { $('appView').hidden = true; $('loginView').hidden = false; $('loginErr').textContent = msg; $('pw').focus(); }
+  function logout(msg) { key = ''; sessionStorage.removeItem(KEY); clearInterval(timer); showLogin(msg); }
+
+  $('loginForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    key = $('pw').value;
+    try { await load(); sessionStorage.setItem(KEY, key); start(); } catch (ex) { if (ex.message !== 'unauthorized') $('loginErr').textContent = ex.message; }
+  });
+  $('logout').addEventListener('click', () => logout(''));
+  $('refresh').addEventListener('click', () => load().then(() => toast('Updated')).catch(() => {}));
+
+  function start() { $('loginView').hidden = true; $('appView').hidden = false; clearInterval(timer); timer = setInterval(() => load().catch(() => {}), 15000); }
+
+  let jobsCache = [];
+  async function load() {
+    const { jobs } = await (await api('/api/jobs')).json();
+    jobsCache = jobs;
+    const fresh = jobs.filter((j) => !known.has(j.id));
+    if (!firstLoad && fresh.length) { beep(); toast(`${fresh.length} new print job${fresh.length > 1 ? 's' : ''}`); }
+    render(jobs, new Set(fresh.map((j) => j.id)));
+    jobs.forEach((j) => known.add(j.id));
+    localStorageSet('print-seen', JSON.stringify([...known].slice(-500)));
+    firstLoad = false;
+    $('count').textContent = jobs.length;
+    document.title = (jobs.length ? `(${jobs.length}) ` : '') + 'Print Queue · Admin';
+  }
+
+  function render(jobs, fresh) {
+    $('empty').hidden = jobs.length > 0;
+    $('jobs').innerHTML = jobs.map((j) => {
+      const m = j.meta || {};
+      const code = m.code || j.id.split('-')[1] || j.id;
+      const tags = [
+        m.copies ? `${m.copies} cop${m.copies > 1 ? 'ies' : 'y'}` : null,
+        m.paper, m.sides,
+      ].filter(Boolean).map((t) => `<span class="tag">${esc(t)}</span>`).join('')
+        + (m.color ? `<span class="tag ${m.color === 'Colour' ? 'color' : ''}">${esc(m.color)}</span>` : '')
+        + (!j.meta ? `<span class="tag">upload incomplete?</span>` : '');
+      const files = j.files.map((f, i) => `
+        <div class="file">
+          <div style="min-width:0"><div class="n" title="${esc(f.originalName || f.name)}">${esc(f.originalName || f.name)}</div><div class="s">${fmtSize(f.size)}</div></div>
+          <div class="acts">
+            <button class="btn sm ghost" data-act="open" data-job="${j.id}" data-i="${i}">Open</button>
+            <button class="btn sm" data-act="print" data-job="${j.id}" data-i="${i}">Print</button>
+            <button class="btn sm ghost" data-act="dl" data-job="${j.id}" data-i="${i}" title="Download">↓</button>
+          </div>
+        </div>`).join('');
+      return `
+        <article class="job ${fresh.has(j.id) && !firstLoad ? 'new' : ''}">
+          <div class="head"><span class="code">${esc(code)}</span><span class="who">${esc(m.name || 'Unknown')}</span><span class="when">${ago(m.createdAt || j.uploadedAt)}</span></div>
+          ${m.contact ? `<div class="contact">📱 <a href="tel:${esc(m.contact)}">${esc(m.contact)}</a></div>` : ''}
+          <div class="tags">${tags}</div>
+          ${m.notes ? `<div class="notes">${esc(m.notes)}</div>` : ''}
+          ${files}
+          <div class="foot">
+            <button class="btn sm ghost" data-act="dlall" data-job="${j.id}">Download all</button>
+            <button class="btn sm ok" data-act="done" data-job="${j.id}">Done · delete</button>
+          </div>
+        </article>`;
+    }).join('');
+  }
+
+  async function fetchFile(f) {
+    const res = await api('/api/file?url=' + encodeURIComponent(f.url));
+    const blob = await res.blob();
+    return { blob, url: URL.createObjectURL(blob), name: f.originalName || f.name };
+  }
+  function download(url, name) { const a = document.createElement('a'); a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove(); }
+  const printable = (type, name) => /pdf|image\/|text\/plain/.test(type) || /\.(pdf|png|jpe?g|gif|webp|txt)$/i.test(name);
+
+  $('jobs').addEventListener('click', async (e) => {
+    const b = e.target.closest('button[data-act]');
+    if (!b) return;
+    const job = jobsCache.find((j) => j.id === b.dataset.job);
+    if (!job) return;
+    const f = job.files[Number(b.dataset.i)];
+    const label = b.textContent;
+    b.disabled = true; b.textContent = '…';
+    try {
+      if (b.dataset.act === 'open') {
+        const w = window.open('', '_blank');
+        const { blob, url, name } = await fetchFile(f);
+        if (printable(blob.type, name) && w) w.location = url; else { w && w.close(); download(url, name); toast('Downloaded: open it to print'); }
+      } else if (b.dataset.act === 'print') {
+        const { blob, url, name } = await fetchFile(f);
+        if (printable(blob.type, name)) {
+          const frame = $('printer');
+          frame.onload = () => { setTimeout(() => { try { frame.contentWindow.focus(); frame.contentWindow.print(); } catch { window.open(url, '_blank'); } }, 300); };
+          frame.src = url;
+        } else {
+          download(url, name);
+          toast('Word/Excel/PPT files: downloaded. Open and press Ctrl+P.');
+        }
+      } else if (b.dataset.act === 'dl') {
+        const { url, name } = await fetchFile(f);
+        download(url, name);
+      } else if (b.dataset.act === 'dlall') {
+        for (const file of job.files) { const { url, name } = await fetchFile(file); download(url, name); await new Promise((r) => setTimeout(r, 400)); }
+      } else if (b.dataset.act === 'done') {
+        if (!confirm(`Delete job ${job.meta?.code || ''} (${job.meta?.name || ''}) and its files permanently?`)) return;
+        await api('/api/jobs', { method: 'DELETE', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ jobId: job.id }) });
+        toast('Job deleted');
+        await load();
+      }
+    } catch (ex) {
+      if (ex.message !== 'unauthorized') toast('Error: ' + ex.message);
+    } finally {
+      b.disabled = false; b.textContent = label;
+    }
+  });
+
+  if (key) load().then(start).catch((ex) => { if (ex.message !== 'unauthorized') showLogin(ex.message); }); else showLogin();
+</script>
+</body>
+</html>

@@ -1,0 +1,10 @@
+{
+  "name": "print-receiver",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Scan a QR code, upload files, print them. Hosted on Vercel with Vercel Blob storage.",
+  "dependencies": {
+    "@vercel/blob": "^2.9.0"
+  }
+}
